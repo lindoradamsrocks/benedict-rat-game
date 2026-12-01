@@ -171,6 +171,16 @@ body.inkitchen #tc .day,body.inkitchen #joy{display:none}
   #kDone h2{font-size:24px}.bigstars{font-size:36px}
   body.touch.inkitchen #kTop{left:calc(12px + env(safe-area-inset-left,0px));transform:none}
 }
+/* touch: paws become a slim strip at the top centre, away from the joystick and the middle of the room */
+body.touch #paws{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;left:50%;transform:translateX(-50%);padding:5px 10px;display:flex;flex-direction:column;align-items:center;max-width:calc(100vw - 360px)}
+body.touch #slots{gap:5px}
+body.touch .slot{width:30px;height:30px;border-radius:50%}
+body.touch .slot .nm{display:none}
+body.touch .slot .dot{width:16px;height:16px;margin:0}
+body.touch #goal{order:2;font-size:12px;margin:4px 0 0;max-width:none;text-align:center;line-height:1.2}
+body.touch #stash{display:none}
+body.touch #alert{top:calc(80px + env(safe-area-inset-top,0px))}
+body.touch #toasts{top:calc(118px + env(safe-area-inset-top,0px));left:50%;width:min(420px,60vw)}
 @media (prefers-reduced-motion:reduce){.toast{animation-duration:4.2s}#alert,#hidden,#prompt,#fade{transition:none}}
 </style>
 
@@ -832,7 +842,7 @@ function renderHUD(){
   const s=$('slots');s.innerHTML='';
   for(let i=0;i<MAX_CARRY;i++){
     const t=G.carry[i],d=document.createElement('div');d.className='slot'+(t?' full':'')+(t&&ING[t].rare?' rare':'');
-    d.innerHTML=t?`<span class="dot" style="background:${ING[t].color}"></span>${ING[t].name}`:'empty paw';
+    d.innerHTML=t?`<span class="dot" style="background:${ING[t].color}"></span><span class="nm">${ING[t].name}</span>`:'<span class="nm">empty paw</span>';d.title=t?ING[t].name:'empty paw';
     s.appendChild(d);
   }
   const tot=Object.values(G.stash).reduce((a,b)=>a+b,0);
