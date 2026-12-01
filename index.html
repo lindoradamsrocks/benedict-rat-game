@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Benedict">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Benedict's Night Kitchen</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
@@ -137,9 +140,12 @@ body.touch #keys,body.touch #recipes{display:none}
 #tJump{width:84px;height:84px;font-size:30px;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 #tUse{width:96px;height:96px;font-size:30px;right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));background:rgba(226,88,62,.9);border-color:#ffb199;border-bottom-color:#9a3422}
 #tUse small{color:#fff}
-#tPause,#tBook{width:48px;height:48px;font-size:20px;top:calc(10px + env(safe-area-inset-top,0px));border-radius:10px}
+#tPause,#tBook,#tFull{width:48px;height:48px;font-size:20px;top:calc(10px + env(safe-area-inset-top,0px));border-radius:10px}
 #tPause{right:calc(12px + env(safe-area-inset-right,0px))}
 #tBook{right:calc(68px + env(safe-area-inset-right,0px))}
+#tFull{right:calc(124px + env(safe-area-inset-right,0px));font-size:24px}
+body.standalone #tFull,body.standalone #fsBtn{display:none}
+#fsTip{background:#3a2a1f;border:2px dashed var(--gold);border-radius:6px;padding:8px 10px;color:var(--cream);font-size:15px;line-height:1.4}
 #joy{position:fixed;z-index:6;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(247,233,204,.4);background:rgba(38,26,19,.3);pointer-events:none;opacity:.45;transition:opacity .15s}
 #joy.on{opacity:1}
 #joy.run{border-color:var(--tomato)}
@@ -216,6 +222,7 @@ body.touch #toasts{top:calc(118px + env(safe-area-inset-top,0px));left:50%;width
   <button id="tJump" class="tbtn day" aria-label="Jump">&#8679;<small>Jump</small></button>
   <button id="tUse" class="tbtn day" aria-label="Cook" hidden>&#127859;<small id="tUseLbl">Cook</small></button>
   <button id="tBook" class="tbtn day" aria-label="Cookbook">&#128214;</button>
+  <button id="tFull" class="tbtn" aria-label="Full screen">&#x26F6;</button>
   <button id="tPause" class="tbtn" aria-label="Pause">&#10074;&#10074;</button>
 </div>
 <div id="rotate" class="screen"><div><div class="ph"></div>Turn your phone sideways to play!</div></div>
@@ -236,7 +243,7 @@ body.touch #toasts{top:calc(118px + env(safe-area-inset-top,0px));left:50%;width
 </div>
 
 <div id="pause" class="screen" hidden>
-  <div class="box card"><h2 style="margin:0 0 10px;color:var(--gold)">Paused</h2><p style="color:var(--muted)">Take a breather. Benedict will wait.</p><div class="btnrow"><button id="resumeBtn">Keep playing</button><button id="soundBtn" class="ghost">Sound: on</button></div></div>
+  <div class="box card"><h2 style="margin:0 0 10px;color:var(--gold)">Paused</h2><p style="color:var(--muted)">Take a breather. Benedict will wait.</p><div id="fsTip" hidden></div><div class="btnrow"><button id="resumeBtn">Keep playing</button><button id="soundBtn" class="ghost">Sound: on</button><button id="fsBtn" class="ghost">Full screen</button></div></div>
 </div>
 
 <div id="cook" class="screen" hidden>
@@ -729,6 +736,8 @@ function tbtn(id,down,up){const b=document.getElementById(id);
 tbtn('tJump',()=>{TC.jump=true;},()=>{TC.jump=false;});
 tbtn('tUse',()=>{if(G.mode==='play')interact();});
 tbtn('tBook',()=>{if(G.mode==='play')openCook(false);});
+// full screen needs a real user activation, which a touch only grants on release, so this one listens for click
+document.getElementById('tFull').addEventListener('click',e=>{e.preventDefault();toggleFS();});
 tbtn('tPause',()=>{if(G.mode==='play'||G.mode==='kitchen')setPause(true);});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
@@ -1323,16 +1332,39 @@ function interact(){
 }
 function setPause(on){
   if(on){if(G.mode!=='play'&&G.mode!=='kitchen')return;G.pmode=G.mode;G.mode='pause';K.hold=false;tcReset();setLoops(0,0);$('pause').hidden=false;if(document.pointerLockElement)document.exitPointerLock();}
-  else{if(isPortraitTouch())return;G.mode=G.pmode||'play';$('pause').hidden=true;unlockAudio();}
+  else{if(isPortraitTouch())return;G.mode=G.pmode||'play';$('pause').hidden=true;$('fsTip').hidden=true;unlockAudio();}
 }
 $('resumeBtn').onclick=()=>setPause(false);
 $('soundBtn').onclick=()=>toggleSound();
+// ---- full screen: Fullscreen API where it exists (Android, iPad, desktop); iPhone Safari has none,
+// so there the button explains Add to Home Screen, which launches the game with no browser bars.
+const isStandalone=()=>!!(navigator.standalone||(window.matchMedia&&(matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches)));
+document.body.classList.toggle('standalone',isStandalone());
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function canFS(){const de=document.documentElement;return !!(de.requestFullscreen||de.webkitRequestFullscreen)&&document.fullscreenEnabled!==false&&document.webkitFullscreenEnabled!==false;}
+function fsTip(html){$('fsTip').innerHTML=html;$('fsTip').hidden=false;if(G.mode==='play'||G.mode==='kitchen')setPause(true);}
+function goFS(explain){
+  const de=document.documentElement;
+  const fail=()=>{if(explain)fsTip('Full screen is blocked here. Open the game from its own link (not inside another app) and try again.');};
+  try{const r=de.requestFullscreen?de.requestFullscreen({navigationUI:'hide'}):de.webkitRequestFullscreen();
+    if(r&&r.then)r.then(()=>{try{const l=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(l&&l.catch)l.catch(()=>{});}catch(_){}}).catch(fail);}catch(_){fail();}
+}
+function toggleFS(){
+  if(fsEl()){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+  if(canFS()){goFS(true);return;}
+  fsTip(/iPhone|iPod/.test(navigator.userAgent)
+    ?'<b>Full screen on iPhone:</b> tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>. Open Benedict from your home screen and the browser bars disappear.'
+    :'This browser can\'t go full screen. Try adding the game to your home screen from the browser menu.');
+}
+function fsLabel(){const on=!!fsEl();$('fsBtn').textContent=on?'Exit full screen':'Full screen';$('tFull').innerHTML=on?'&#x2715;':'&#x26F6;';$('tFull').setAttribute('aria-label',on?'Exit full screen':'Full screen');}
+document.addEventListener('fullscreenchange',fsLabel);document.addEventListener('webkitfullscreenchange',fsLabel);
+$('fsBtn').onclick=toggleFS;
 function isPortraitTouch(){return TOUCH&&innerHeight>innerWidth;}
 addEventListener('resize',()=>{if(isPortraitTouch())setPause(true);});
 $('playBtn').onclick=()=>{
   unlockAudio();
   // Android: go full screen and hold landscape (iPhone Safari can't; Add to Home Screen covers it there)
-  if(TOUCH){const de=document.documentElement;try{const r=de.requestFullscreen&&de.requestFullscreen({navigationUI:'hide'});if(r&&r.then)r.then(()=>{try{const l=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(l&&l.catch)l.catch(()=>{});}catch(_){}}).catch(()=>{});}catch(_){}}
+  if(TOUCH&&canFS())goFS(false);
   $('title').hidden=true;G.mode='play';
   P.pos.set(-4,0,6.6);P.face=Math.PI;yaw=0;
   startDay();
